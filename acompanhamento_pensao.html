@@ -5,116 +5,149 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acompanhamento de Pensão</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
     <style>
         :root {
-            --bg:#f4f5f7; --surface:#ffffff; --surface2:#eef0f3;
-            --border:#dde1e7; --text:#1c2430; --muted:#667085;
-            --success:#2f6b4d; --danger:#9c3b3b; --warning:#8a6a1f;
-            --blue:#2b3f66; --purple:#52506b; --indigo:#3d4a6b;
+            --bg:#eef2f7; --surface:#ffffff; --surface2:#f8fafc;
+            --border:#e2e8f0; --text:#0f172a; --muted:#64748b;
+            --success:#16a34a; --danger:#dc2626; --warning:#f59e0b;
+            --blue:#2563eb; --purple:#9333ea; --indigo:#4f46e5;
         }
         *{box-sizing:border-box;margin:0;padding:0;}
         body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:24px 16px;}
-        .container{max-width:960px;margin:auto;}
+        .container{max-width:1080px;margin:auto;}
+        .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:20px;box-shadow:0 1px 2px rgba(15,23,42,.03),0 10px 24px -16px rgba(15,23,42,.18);}
+        .section-title{font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+        .section-hint{font-size:.76rem;color:var(--muted);line-height:1.6;margin-top:4px;}
 
         /* ── Header ─────────────────────────────── */
-        .header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:28px;flex-wrap:wrap;gap:12px;}
-        .header-info{flex:1 1 260px;min-width:0;}
-        .header-title{font-size:1.2rem;font-weight:700;letter-spacing:-.01em;}
-        .header-title span{color:var(--blue);}
-        .header-subtitle{font-size:.72rem;color:var(--muted);margin-top:4px;}
-        .live-badge{display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:.73rem;font-weight:700;color:var(--muted);}
-        .live-dot{width:7px;height:7px;border-radius:50%;background:var(--success);animation:pulse 2.4s ease-in-out infinite;}
-        @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.45;}}
-        .last-update{font-size:.68rem;color:var(--muted);margin-top:6px;}
+        .header{background:linear-gradient(135deg,var(--blue),var(--purple));border-radius:18px;padding:22px 24px;margin-bottom:22px;color:#fff;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;box-shadow:0 14px 30px -14px rgba(79,70,229,.45);}
+        .header-info{flex:1 1 280px;min-width:0;}
+        .header-title{font-size:1.4rem;font-weight:800;letter-spacing:-.01em;}
+        .header-title span{opacity:.85;font-weight:600;}
+        .header-subtitle{font-size:.76rem;color:rgba(255,255,255,.82);margin-top:5px;}
+        .live-badge{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 14px;font-size:.73rem;font-weight:700;color:#fff;backdrop-filter:blur(2px);}
+        .live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;animation:pulse 2.4s ease-in-out infinite;}
+        @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+        .last-update{font-size:.68rem;color:rgba(255,255,255,.75);margin-top:7px;}
+        .btn-refresh{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;padding:7px 16px;border-radius:999px;font-size:.73rem;font-weight:700;cursor:pointer;transition:background .15s;}
+        .btn-refresh:hover{background:rgba(255,255,255,.28);}
 
         /* ── Cards de resumo ─────────────────────── */
-        .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px;}
-        .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px 18px;position:relative;overflow:hidden;transition:border-color .15s;}
-        .stat-card:hover{border-color:var(--blue);}
-        .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
-        .stat-card.red::before{background:var(--danger);}
-        .stat-card.blue::before{background:var(--blue);}
-        .stat-card.green::before{background:var(--success);}
-        .stat-card.purple::before{background:var(--purple);}
-        .stat-card.yellow::before{background:var(--warning);}
-        .stat-label{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px;}
-        .stat-value{font-size:1.5rem;font-weight:700;line-height:1;}
+        .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px;}
+        .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px 18px;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s;box-shadow:0 1px 2px rgba(15,23,42,.03),0 10px 24px -16px rgba(15,23,42,.18);}
+        .stat-card:hover{transform:translateY(-3px);box-shadow:0 16px 28px -16px rgba(15,23,42,.28);}
+        .stat-icon{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;}
+        .stat-icon svg{width:18px;height:18px;}
+        .stat-icon.red{background:rgba(220,38,38,.12);color:var(--danger);}
+        .stat-icon.blue{background:rgba(37,99,235,.12);color:var(--blue);}
+        .stat-icon.green{background:rgba(22,163,74,.12);color:var(--success);}
+        .stat-icon.purple{background:rgba(147,51,234,.12);color:var(--purple);}
+        .stat-icon.yellow{background:rgba(245,158,11,.12);color:var(--warning);}
+        .stat-label{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:5px;}
+        .stat-value{font-size:1.55rem;font-weight:800;line-height:1;}
         .stat-value.red{color:var(--danger);}
         .stat-value.blue{color:var(--blue);}
         .stat-value.green{color:var(--success);}
         .stat-value.purple{color:var(--purple);}
         .stat-value.yellow{color:var(--warning);}
-        .stat-sub{font-size:.68rem;color:var(--muted);margin-top:5px;}
+        .stat-sub{font-size:.68rem;color:var(--muted);margin-top:6px;}
+
+        /* ── Gráficos ─────────────────────────────── */
+        .charts-grid{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:16px;margin-bottom:22px;align-items:stretch;}
+        .chart-card{display:flex;flex-direction:column;}
+        .chart-card-title{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:12px;}
+        .chart-donut-wrap{position:relative;height:170px;}
+        .donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+        .donut-center .dc-val{font-size:1.45rem;font-weight:800;}
+        .donut-center .dc-label{font-size:.6rem;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.05em;margin-top:2px;}
+        .chart-legend{display:flex;gap:14px;justify-content:center;margin-top:12px;flex-wrap:wrap;}
+        .chart-legend span{display:flex;align-items:center;gap:6px;font-size:.7rem;color:var(--muted);font-weight:600;}
+        .chart-legend i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+        .chart-bar-wrap{height:210px;flex:1;}
+
+        /* ── Explicação de cálculo ───────────────── */
+        .calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px;}
+        .calc-box{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:.78rem;line-height:1.55;}
+        .calc-box strong{color:var(--text);}
+        .calc-box.desemp{border-left:4px solid var(--warning);}
+        .calc-box.emp{border-left:4px solid var(--blue);}
 
         /* ── Barra de progresso ─────────────────── */
-        .progress-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px 20px;margin-bottom:24px;}
         .progress-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
-        .progress-title{font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
-        .progress-pct{font-size:1rem;font-weight:700;color:var(--success);}
-        .progress-bar-bg{background:var(--surface2);border-radius:999px;height:10px;overflow:hidden;}
+        .progress-title{font-size:.78rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+        .progress-pct{font-size:1.1rem;font-weight:800;color:var(--success);}
+        .progress-bar-bg{background:var(--surface2);border-radius:999px;height:12px;overflow:hidden;}
         .progress-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--success));transition:width .6s ease;}
-        .progress-labels{display:flex;justify-content:space-between;margin-top:6px;font-size:.66rem;color:var(--muted);}
+        .progress-labels{display:flex;justify-content:space-between;margin-top:7px;font-size:.68rem;color:var(--muted);}
 
         /* ── Filtros ─────────────────────────────── */
-        .filter-bar{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
-        .filter-btn{padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:.75rem;font-weight:600;cursor:pointer;transition:all .15s;}
-        .filter-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;}
+        .filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+        .filter-btn{padding:7px 16px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:.75rem;font-weight:700;cursor:pointer;transition:all .15s;}
+        .filter-btn.active{background:linear-gradient(135deg,var(--blue),var(--purple));border-color:transparent;color:#fff;}
         .filter-btn:hover:not(.active){border-color:var(--blue);color:var(--blue);}
 
         /* ── Tabela ──────────────────────────────── */
-        .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:24px;}
-        .table-scroll{overflow:auto;max-height:70vh;}
-        table{width:100%;border-collapse:collapse;min-width:560px;}
-        thead th{position:sticky;top:0;z-index:1;background:var(--surface2);padding:10px 16px;text-align:left;font-size:.63rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);white-space:nowrap;box-shadow:0 1px 0 var(--border);}
-        tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
-        tbody tr:last-child{border-bottom:none;}
-        tbody tr:hover{background:var(--surface2);}
+        .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:22px;box-shadow:0 1px 2px rgba(15,23,42,.03),0 10px 24px -16px rgba(15,23,42,.18);}
+        .table-scroll{overflow:auto;max-height:72vh;}
+        table{width:100%;border-collapse:collapse;min-width:680px;}
+        thead th{position:sticky;top:0;z-index:1;background:var(--surface2);padding:10px 16px;text-align:left;font-size:.63rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap;box-shadow:0 1px 0 var(--border);}
+        tbody tr.data-row{border-bottom:1px solid var(--border);transition:background .1s;cursor:pointer;}
+        tbody tr.data-row:hover{background:var(--surface2);}
         tbody tr.row-desemp td{border-left:3px solid var(--warning);}
-        tbody tr.row-emp td{border-left:3px solid var(--success);}
+        tbody tr.row-emp td{border-left:3px solid var(--blue);}
         td{padding:10px 16px;font-size:.84rem;vertical-align:middle;}
-        .sep-row td{background:var(--text)!important;padding:6px 16px;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#c9cfda;border-left:none!important;}
+        .sep-row td{background:linear-gradient(135deg,var(--blue),var(--purple))!important;padding:7px 16px;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#fff;border-left:none!important;}
+        .detail-row td{background:var(--surface2);border-left:none!important;padding:12px 18px;font-size:.8rem;color:var(--text);line-height:1.6;}
+        .btn-detalhe{background:var(--surface2);border:1px solid var(--border);color:var(--blue);padding:5px 12px;border-radius:999px;font-size:.68rem;font-weight:700;cursor:pointer;white-space:nowrap;}
+        .btn-detalhe:hover{border-color:var(--blue);}
 
         /* ── Badges ──────────────────────────────── */
-        .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:4px;font-size:.7rem;font-weight:600;white-space:nowrap;background:transparent;}
-        .badge-pago{color:var(--success);border:1px solid var(--success);}
-        .badge-pend{color:var(--danger);border:1px solid var(--danger);}
-        .badge-desemp{color:var(--muted);border:1px solid var(--border);}
-        .badge-emp{color:var(--muted);border:1px solid var(--border);}
-        .badge-pct{color:var(--text);border:1px solid var(--border);background:var(--surface2);}
+        .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:700;white-space:nowrap;}
+        .badge-pago{background:rgba(22,163,74,.12);color:var(--success);}
+        .badge-pend{background:rgba(220,38,38,.12);color:var(--danger);}
+        .badge-desemp{background:rgba(245,158,11,.12);color:var(--warning);}
+        .badge-emp{background:rgba(37,99,235,.12);color:var(--blue);}
+        .badge-pct{background:rgba(147,51,234,.12);color:var(--purple);}
 
         /* ── Ofício / admissão info ─────────────── */
-        .info-strip{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;}
-        .info-block{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px;transition:border-color .15s;}
-        .info-block:hover{border-color:var(--blue);}
-        .info-block-label{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:8px;}
-        .info-block-val{font-size:.92rem;font-weight:700;color:var(--text);}
-        .info-block-sub{font-size:.72rem;color:var(--muted);margin-top:3px;}
+        .info-strip{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px;}
+        .info-block{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px 18px;transition:transform .15s,box-shadow .15s;box-shadow:0 1px 2px rgba(15,23,42,.03),0 10px 24px -16px rgba(15,23,42,.18);}
+        .info-block:hover{transform:translateY(-2px);}
+        .info-block-label{font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:9px;}
+        .info-block-val{font-size:.95rem;font-weight:700;color:var(--text);}
+        .info-block-sub{font-size:.72rem;color:var(--muted);margin-top:4px;}
 
         /* ── Timeline mini ───────────────────────── */
-        .timeline{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:24px;}
-        .tl-dot{width:22px;height:22px;border-radius:5px;cursor:default;transition:transform .1s;flex-shrink:0;}
-        .tl-dot:hover{transform:scale(1.3);z-index:1;position:relative;}
+        .timeline{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:14px;}
+        .tl-dot{width:20px;height:20px;border-radius:6px;cursor:default;transition:transform .1s;flex-shrink:0;}
+        .tl-dot:hover{transform:scale(1.35);z-index:1;position:relative;}
         .tl-dot.pago{background:var(--success);}
         .tl-dot.pendente{background:var(--danger);}
-        .tl-dot.desemp-pago{background:#8a6a1f;}
-        .tl-dot.desemp-pend{background:#5c481a;}
+        .tl-dot.desemp-pago{background:#d97706;}
+        .tl-dot.desemp-pend{background:#fbbf24;}
         .tl-dot.sep{background:transparent;width:8px;}
-        .timeline-label{font-size:.62rem;color:var(--muted);margin-bottom:6px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;}
 
         /* ── Skeleton loader ─────────────────────── */
-        .skeleton{background:linear-gradient(90deg,var(--surface) 25%,var(--surface2) 50%,var(--surface) 75%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:6px;height:16px;}
+        .skeleton{background:linear-gradient(90deg,var(--surface2) 25%,var(--border) 50%,var(--surface2) 75%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:6px;height:16px;}
         @keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
 
         /* ── Comprovante link ────────────────────── */
-        .comp-link{color:var(--blue);font-size:.7rem;text-decoration:none;font-weight:700;}
+        .comp-link{color:var(--blue);font-size:.72rem;text-decoration:none;font-weight:700;}
         .comp-link:hover{text-decoration:underline;}
 
         /* ── Toast ───────────────────────────────── */
-        #toast{position:fixed;bottom:24px;right:24px;background:var(--text);border:1px solid var(--blue);color:#e6e9ef;padding:12px 18px;border-radius:8px;font-size:.8rem;font-weight:600;display:none;z-index:9999;max-width:300px;box-shadow:0 6px 20px rgba(28,36,48,.22);}
+        #toast{position:fixed;bottom:24px;right:24px;background:var(--text);color:#f1f5f9;padding:12px 18px;border-radius:12px;font-size:.8rem;font-weight:600;display:none;z-index:9999;max-width:300px;box-shadow:0 10px 28px rgba(15,23,42,.3);}
 
+        @media(max-width:900px){
+            .charts-grid{grid-template-columns:1fr 1fr;}
+            .charts-grid .chart-card:last-child{grid-column:1/-1;}
+        }
         @media(max-width:640px){
             body{padding:16px 12px;}
             .info-strip{grid-template-columns:1fr;}
+            .calc-grid{grid-template-columns:1fr;}
+            .charts-grid{grid-template-columns:1fr;}
             .stat-grid{grid-template-columns:1fr 1fr;}
             .stat-grid>*:last-child{grid-column:1/-1;}
         }
@@ -127,23 +160,53 @@
     <!-- HEADER -->
     <div class="header">
         <div class="header-info">
-            <div class="header-title">Pensão Alimentícia — <span>Acompanhamento</span></div>
+            <div class="header-title">Pensão Alimentícia <span>— Acompanhamento</span></div>
             <div class="header-subtitle">Processo 1014868-19.2021.8.26.0005 · 3ª Vara da Família e Sucessões — TJSP</div>
             <div class="last-update" id="last-update">Conectando...</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <div class="live-badge"><div class="live-dot"></div>Atualização automática</div>
-            <button onclick="forcarAtualizacao()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:6px 14px;border-radius:6px;font-size:.73rem;font-weight:600;cursor:pointer;">Atualizar</button>
+            <button onclick="forcarAtualizacao()" class="btn-refresh">Atualizar</button>
         </div>
     </div>
 
     <!-- RESUMO -->
     <div class="stat-grid" id="stat-grid">
-        <div class="stat-card red"><div class="stat-label">Atrasado (desemprego)</div><div class="skeleton" style="width:70%;height:28px;"></div><div class="skeleton" style="width:50%;height:12px;margin-top:8px;"></div></div>
-        <div class="stat-card blue"><div class="stat-label">Em aberto (empregado)</div><div class="skeleton" style="width:70%;height:28px;"></div><div class="skeleton" style="width:50%;height:12px;margin-top:8px;"></div></div>
-        <div class="stat-card green"><div class="stat-label">Total pago</div><div class="skeleton" style="width:70%;height:28px;"></div></div>
-        <div class="stat-card purple"><div class="stat-label">Desconto aplicado</div><div class="skeleton" style="width:50%;height:28px;"></div></div>
-        <div class="stat-card yellow"><div class="stat-label">Total geral em aberto</div><div class="skeleton" style="width:70%;height:28px;"></div></div>
+        <div class="stat-card"><div class="skeleton" style="width:34px;height:34px;border-radius:10px;"></div><div class="skeleton" style="width:70%;height:24px;margin-top:12px;"></div><div class="skeleton" style="width:50%;height:12px;margin-top:8px;"></div></div>
+        <div class="stat-card"><div class="skeleton" style="width:34px;height:34px;border-radius:10px;"></div><div class="skeleton" style="width:70%;height:24px;margin-top:12px;"></div><div class="skeleton" style="width:50%;height:12px;margin-top:8px;"></div></div>
+        <div class="stat-card"><div class="skeleton" style="width:34px;height:34px;border-radius:10px;"></div><div class="skeleton" style="width:70%;height:24px;margin-top:12px;"></div></div>
+        <div class="stat-card"><div class="skeleton" style="width:34px;height:34px;border-radius:10px;"></div><div class="skeleton" style="width:50%;height:24px;margin-top:12px;"></div></div>
+        <div class="stat-card"><div class="skeleton" style="width:34px;height:34px;border-radius:10px;"></div><div class="skeleton" style="width:70%;height:24px;margin-top:12px;"></div></div>
+    </div>
+
+    <!-- GRÁFICOS -->
+    <div class="charts-grid">
+        <div class="card chart-card">
+            <div class="chart-card-title">Pago × Em aberto</div>
+            <div class="chart-donut-wrap">
+                <canvas id="chart-status"></canvas>
+                <div class="donut-center" id="donut-status-center"></div>
+            </div>
+            <div class="chart-legend">
+                <span><i style="background:var(--success);"></i>Pago</span>
+                <span><i style="background:var(--danger);"></i>Em aberto</span>
+            </div>
+        </div>
+        <div class="card chart-card">
+            <div class="chart-card-title">Composição por período</div>
+            <div class="chart-donut-wrap">
+                <canvas id="chart-tipo"></canvas>
+                <div class="donut-center" id="donut-tipo-center"></div>
+            </div>
+            <div class="chart-legend">
+                <span><i style="background:var(--warning);"></i>Desemprego</span>
+                <span><i style="background:var(--blue);"></i>Empregado</span>
+            </div>
+        </div>
+        <div class="card chart-card">
+            <div class="chart-card-title">Histórico — últimas 12 parcelas</div>
+            <div class="chart-bar-wrap"><canvas id="chart-mensal"></canvas></div>
+        </div>
     </div>
 
     <!-- INFO STRIP -->
@@ -160,8 +223,17 @@
         </div>
     </div>
 
+    <!-- COMO FUNCIONA O CÁLCULO -->
+    <div class="card">
+        <div class="section-title">Como calculamos cada parcela</div>
+        <div class="calc-grid">
+            <div class="calc-box desemp"><strong>Período sem vínculo empregatício (desemprego):</strong><br>30% do salário mínimo vigente no ano da competência.</div>
+            <div class="calc-box emp"><strong>Período empregado:</strong><br><span id="calc-emp-pct">20</span>% do salário líquido informado para o mês, percentual definido pelo ofício judicial do processo.</div>
+        </div>
+    </div>
+
     <!-- BARRA DE PROGRESSO -->
-    <div class="progress-wrap">
+    <div class="card">
         <div class="progress-header">
             <div class="progress-title">Progresso de quitação</div>
             <div class="progress-pct" id="prog-pct">–%</div>
@@ -171,14 +243,14 @@
     </div>
 
     <!-- TIMELINE -->
-    <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:24px;">
-        <div class="timeline-label">Mapa de parcelas</div>
+    <div class="card">
+        <div class="section-title">Mapa de parcelas</div>
         <div class="timeline" id="timeline"></div>
-        <div style="display:flex;gap:16px;margin-top:10px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:var(--success);"></div>Empregado pago</div>
-            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:var(--danger);"></div>Empregado pendente</div>
-            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:#d97706;"></div>Desemprego pago</div>
-            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:#92400e;"></div>Desemprego pendente</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:var(--success);"></div>Pago (empregado)</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:var(--danger);"></div>Pendente (empregado)</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:#d97706;"></div>Pago (desemprego)</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--muted);"><div style="width:12px;height:12px;border-radius:3px;background:#fbbf24;"></div>Pendente (desemprego)</div>
         </div>
     </div>
 
@@ -190,6 +262,7 @@
         <button class="filter-btn" data-filter="desemprego" onclick="setFiltro('desemprego')">Desemprego</button>
         <button class="filter-btn" data-filter="empregado" onclick="setFiltro('empregado')">Empregado</button>
     </div>
+    <div class="section-hint" style="margin:-10px 0 14px 4px;">Clique em uma parcela para ver a explicação do cálculo.</div>
 
     <!-- TABELA -->
     <div class="table-wrap">
@@ -205,10 +278,11 @@
                         <th>Status</th>
                         <th>Comprovante</th>
                         <th>Data pagamento</th>
+                        <th>Detalhes</th>
                     </tr>
                 </thead>
                 <tbody id="corpo-tabela">
-                    <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Carregando parcelas...</td></tr>
+                    <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">Carregando parcelas...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -225,12 +299,14 @@ const SALARIO_MINIMO = {2024:1412, 2025:1518, 2026:1621};
 const INICIO_DESEMPREGO = new Date(2024,1,1);
 const hoje = new Date();
 const nomesMeses = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const nomesMesesAbrev = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
 /* ─── Estado ─────────────────────────────────────────────────── */
 let filtroAtivo = 'todos';
 let dadosGlobais = { parcelas:[], oficio:{}, ctps:{} };
 let intervalId = null;
 let streamController = null;
+let chartStatus = null, chartTipo = null, chartMensal = null;
 
 /* ─── Utilitários ────────────────────────────────────────────── */
 async function dbGet(path) {
@@ -245,6 +321,7 @@ function buildId(mes,ano) { return `p-${ano}-${mes-1}`; }
 function parseId(id) { const p=id.replace('p-','').split('-'); return {ano:Number(p[0]),mes:Number(p[1])+1}; }
 function salMin(ano) { return SALARIO_MINIMO[ano]||SALARIO_MINIMO[2026]; }
 function dateToLabel(d) { return d.toLocaleString('pt-BR',{month:'long'})+'/'+d.getFullYear(); }
+function labelCurto(p) { return `${nomesMesesAbrev[p.mes-1]}/${String(p.ano).slice(-2)}`; }
 
 function toast(msg, ms=3000) {
     const el=document.getElementById('toast');
@@ -260,6 +337,24 @@ function setFiltro(f) {
     });
     renderTabela();
 }
+
+function toggleDetalhe(id) {
+    const el = document.getElementById('detalhe-'+id);
+    if (!el) return;
+    const abrindo = el.style.display === 'none';
+    el.style.display = abrindo ? 'table-row' : 'none';
+    const btn = document.getElementById('toggle-'+id);
+    if (btn) btn.textContent = abrindo ? 'Ocultar' : 'Ver detalhes';
+}
+
+/* ─── Ícones (SVG inline, sem dependência externa) ─────────────── */
+const ICONS = {
+    atrasado: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>',
+    aberto:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+    pago:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="9"></circle></svg>',
+    desconto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L5 19"></path><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>',
+    alerta:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a1 1 0 0 0 .9 1.5h18.6a1 1 0 0 0 .9-1.5L13.7 3.9a1 1 0 0 0-1.7 0z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path></svg>'
+};
 
 /* ═══════════════════════════════════════════════════════════════
    BUSCAR DADOS
@@ -299,7 +394,6 @@ function montarParcelas(pensaoNuvem, oficio, ctps) {
         const id=buildId(mesIdx+1,ano);
         const info=pensaoNuvem[id]||{};
         const salBase=salMin(ano);
-        const valor=+(info.valor ?? salBase*0.3).toFixed ? Number((info.valor ?? +(salBase*0.3).toFixed(2))) : salBase*0.3;
         lista.push({
             id, ano, mes:mesIdx+1,
             label: dateToLabel(d),
@@ -341,6 +435,20 @@ function montarParcelas(pensaoNuvem, oficio, ctps) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
+   EXPLICAÇÃO EM LINGUAGEM SIMPLES
+═══════════════════════════════════════════════════════════════ */
+function explicarParcela(p) {
+    const base = p.tipo === 'desemprego'
+        ? `período <strong>sem vínculo empregatício</strong> registrado na CTPS. O valor é 30% do salário mínimo vigente em ${p.ano} (${moneyBR(p.salBase)}).`
+        : `período <strong>empregado</strong>. O valor é ${p.pct}% do salário líquido informado para o mês (${moneyBR(p.salBase)}), percentual determinado pelo ofício do processo 1014868-19.2021.8.26.0005.`;
+    const calc = `${moneyBR(p.salBase)} × ${p.pct}% = <strong>${moneyBR(p.valor)}</strong>`;
+    const statusTxt = p.status === 'pago'
+        ? `Situação: <strong style="color:var(--success);">paga</strong>${p.dataPagamento ? ' em ' + new Date(p.dataPagamento).toLocaleDateString('pt-BR') : ''}.`
+        : `Situação: <strong style="color:var(--danger);">pendente</strong> de pagamento.`;
+    return `Esta parcela refere-se a um ${base}<br>Cálculo: ${calc}<br>${statusTxt}`;
+}
+
+/* ═══════════════════════════════════════════════════════════════
    RENDER
 ═══════════════════════════════════════════════════════════════ */
 function renderTudo(raw) {
@@ -350,8 +458,10 @@ function renderTudo(raw) {
 
     renderResumo(lista, oficio, ctps, pct, admissao);
     renderInfoStrip(oficio, ctps, pct, admissao);
+    renderGraficos(lista);
     renderTimeline(lista);
     renderTabela();
+    document.getElementById('calc-emp-pct').innerText = pct;
 
     // Atualiza timestamp
     const now = new Date().toLocaleTimeString('pt-BR');
@@ -375,29 +485,34 @@ function renderResumo(lista, oficio, ctps, pct, admissao) {
         : '–';
 
     document.getElementById('stat-grid').innerHTML = `
-        <div class="stat-card red">
+        <div class="stat-card">
+            <div class="stat-icon red">${ICONS.atrasado}</div>
             <div class="stat-label">Atrasado (desemprego)</div>
             <div class="stat-value red">${moneyBR(totalAtrasado)}</div>
             <div class="stat-sub">${periodoAtras}</div>
         </div>
-        <div class="stat-card blue">
+        <div class="stat-card">
+            <div class="stat-icon blue">${ICONS.aberto}</div>
             <div class="stat-label">Em aberto (empregado)</div>
             <div class="stat-value blue">${moneyBR(totalEmpregado)}</div>
             <div class="stat-sub">${periodoEmp}</div>
         </div>
-        <div class="stat-card green">
+        <div class="stat-card">
+            <div class="stat-icon green">${ICONS.pago}</div>
             <div class="stat-label">Total pago</div>
             <div class="stat-value green">${moneyBR(totalPago)}</div>
             <div class="stat-sub">${qtdPago} parcela(s)</div>
         </div>
-        <div class="stat-card purple">
+        <div class="stat-card">
+            <div class="stat-icon purple">${ICONS.desconto}</div>
             <div class="stat-label">Desconto aplicado</div>
             <div class="stat-value purple">${pct}%</div>
             <div class="stat-sub">${oficio?.processo||'sobre salário real'}</div>
         </div>
-        <div class="stat-card yellow">
+        <div class="stat-card">
+            <div class="stat-icon yellow">${ICONS.alerta}</div>
             <div class="stat-label">Total geral em aberto</div>
-            <div class="stat-value" style="color:var(--warning);">${moneyBR(totalAberto)}</div>
+            <div class="stat-value yellow">${moneyBR(totalAberto)}</div>
             <div class="stat-sub">${qtdTotal-qtdPago} pendente(s)</div>
         </div>
     `;
@@ -414,7 +529,7 @@ function renderInfoStrip(oficio, ctps, pct, admissao) {
     const oEl = document.getElementById('info-oficio');
     const oSub = document.getElementById('info-oficio-sub');
     if (oficio?.pct) {
-        oEl.innerHTML = `<span style="color:var(--blue);font-size:1.25rem;font-weight:700;">${oficio.pct}%</span> de desconto`;
+        oEl.innerHTML = `<span style="color:var(--blue);font-size:1.25rem;font-weight:800;">${oficio.pct}%</span> de desconto`;
         oSub.innerText = oficio.juizo || oficio.processo || 'Ofício cadastrado';
     } else {
         oEl.innerHTML = `<span style="color:var(--muted);">30% padrão</span>`;
@@ -431,6 +546,84 @@ function renderInfoStrip(oficio, ctps, pct, admissao) {
     } else {
         aEl.innerHTML = `<span style="color:var(--muted);">Não informada</span>`;
         aSub.innerText = 'Cadastre a CTPS no painel admin';
+    }
+}
+
+/* ─── Gráficos (Chart.js) ───────────────────────────────────────── */
+function criarOuAtualizarDonut(instancia, canvasId, labels, data, cores) {
+    if (instancia) {
+        instancia.data.labels = labels;
+        instancia.data.datasets[0].data = data;
+        instancia.data.datasets[0].backgroundColor = cores;
+        instancia.update();
+        return instancia;
+    }
+    const ctx = document.getElementById(canvasId);
+    return new Chart(ctx, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data, backgroundColor: cores, borderWidth: 0, hoverOffset: 4 }] },
+        options: {
+            cutout: '72%',
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: (c) => `${c.label}: ${moneyBR(c.raw)}` } }
+            },
+            animation: { duration: 350 }
+        }
+    });
+}
+
+function renderGraficos(lista) {
+    const totalPago = lista.filter(p=>p.status==='pago').reduce((a,x)=>a+x.valor,0);
+    const totalPend = lista.filter(p=>p.status==='pendente').reduce((a,x)=>a+x.valor,0);
+    const totalGeral = totalPago + totalPend;
+    const pctPago = totalGeral ? Math.round(totalPago/totalGeral*100) : 0;
+
+    document.getElementById('donut-status-center').innerHTML =
+        `<div class="dc-val" style="color:var(--success);">${pctPago}%</div><div class="dc-label">quitado</div>`;
+    chartStatus = criarOuAtualizarDonut(chartStatus, 'chart-status', ['Pago','Em aberto'], [totalPago, totalPend], ['#16a34a','#dc2626']);
+
+    const totalDesemp = lista.filter(p=>p.tipo==='desemprego').reduce((a,x)=>a+x.valor,0);
+    const totalEmp    = lista.filter(p=>p.tipo==='empregado').reduce((a,x)=>a+x.valor,0);
+    const totalTipo   = totalDesemp + totalEmp;
+    const pctEmp      = totalTipo ? Math.round(totalEmp/totalTipo*100) : 0;
+
+    document.getElementById('donut-tipo-center').innerHTML =
+        `<div class="dc-val" style="color:var(--blue);">${pctEmp}%</div><div class="dc-label">empregado</div>`;
+    chartTipo = criarOuAtualizarDonut(chartTipo, 'chart-tipo', ['Desemprego','Empregado'], [totalDesemp, totalEmp], ['#f59e0b','#2563eb']);
+
+    // Histórico — últimas 12 parcelas em ordem cronológica
+    const ultimas = lista.slice(-12);
+    const labels = ultimas.map(labelCurto);
+    const valores = ultimas.map(p=>p.valor);
+    const cores = ultimas.map(p => {
+        if (p.status === 'pago') return '#16a34a';
+        return p.tipo === 'desemprego' ? '#dc2626' : '#f59e0b';
+    });
+
+    if (chartMensal) {
+        chartMensal.data.labels = labels;
+        chartMensal.data.datasets[0].data = valores;
+        chartMensal.data.datasets[0].backgroundColor = cores;
+        chartMensal.update();
+    } else {
+        chartMensal = new Chart(document.getElementById('chart-mensal'), {
+            type: 'bar',
+            data: { labels, datasets: [{ data: valores, backgroundColor: cores, borderRadius: 6, maxBarThickness: 34 }] },
+            options: {
+                maintainAspectRatio: false,
+                scales: {
+                    y: { ticks: { callback: (v) => 'R$ ' + Number(v).toLocaleString('pt-BR') }, grid: { color: '#e2e8f0' } },
+                    x: { grid: { display: false } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: (c) => moneyBR(c.raw) } }
+                },
+                animation: { duration: 350 }
+            }
+        });
     }
 }
 
@@ -465,7 +658,7 @@ function renderTabela() {
     if (filtroAtivo === 'empregado')  filtradas = lista.filter(p=>p.tipo==='empregado');
 
     if (!filtradas.length) {
-        corpo.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Nenhuma parcela encontrada.</td></tr>`;
+        corpo.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">Nenhuma parcela encontrada.</td></tr>`;
         return;
     }
 
@@ -479,7 +672,7 @@ function renderTabela() {
             const sepLabel = p.tipo === 'desemprego'
                 ? 'Período Desemprego — 30% salário mínimo'
                 : `Período Empregado — ${dadosGlobais.oficio?.pct||30}% salário real`;
-            html += `<tr class="sep-row"><td colspan="8">${sepLabel}</td></tr>`;
+            html += `<tr class="sep-row"><td colspan="9">${sepLabel}</td></tr>`;
         }
 
         const isPago = p.status === 'pago';
@@ -490,13 +683,13 @@ function renderTabela() {
             ? `<span class="badge badge-desemp">Desemprego</span>`
             : `<span class="badge badge-emp">Empregado</span>`;
         const compLink = p.comprovante
-            ? `<a href="${p.comprovante}" target="_blank" class="comp-link">Ver</a>`
+            ? `<a href="${p.comprovante}" target="_blank" class="comp-link" onclick="event.stopPropagation()">Ver</a>`
             : `<span style="color:var(--muted);font-size:.72rem;">–</span>`;
         const dataPag = p.dataPagamento
             ? new Date(p.dataPagamento).toLocaleDateString('pt-BR')
             : '–';
 
-        html += `<tr class="row-${p.tipo}">
+        html += `<tr class="data-row row-${p.tipo}" onclick="toggleDetalhe('${p.id}')">
             <td style="text-transform:capitalize;font-weight:600;">${p.label}</td>
             <td>${tipoBadge}</td>
             <td style="color:var(--muted);">${moneyBR(p.salBase)}</td>
@@ -505,6 +698,10 @@ function renderTabela() {
             <td>${statusBadge}</td>
             <td>${compLink}</td>
             <td style="color:var(--muted);font-size:.78rem;">${dataPag}</td>
+            <td><button class="btn-detalhe" id="toggle-${p.id}" onclick="event.stopPropagation();toggleDetalhe('${p.id}')">Ver detalhes</button></td>
+        </tr>
+        <tr class="detail-row" id="detalhe-${p.id}" style="display:none;">
+            <td colspan="9">${explicarParcela(p)}</td>
         </tr>`;
     }
 
@@ -565,7 +762,7 @@ async function forcarAtualizacao() {
         iniciarSSE();
     } catch(e) {
         document.getElementById('corpo-tabela').innerHTML =
-            `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--danger);">
+            `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--danger);">
                 Erro ao conectar ao banco de dados.<br>
                 <small style="color:var(--muted);">${e.message}</small>
             </td></tr>`;
