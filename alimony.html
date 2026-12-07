@@ -86,6 +86,10 @@
         .oficio-item{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px 14px;flex:1;min-width:120px;}
         .oficio-item .oi-label{font-size:.65rem;font-weight:700;color:#6d28d9;text-transform:uppercase;}
         .oficio-item .oi-val{font-size:1.1rem;font-weight:800;color:#4c1d95;margin-top:2px;}
+        /* dropzone (arraste e solte) */
+        .dropzone{border:2px dashed transparent;border-radius:10px;padding:4px;margin:-4px;transition:border-color .15s,background .15s;}
+        .dropzone.drag-over{border-color:var(--primary);background:#eef2ff;}
+        .dropzone-hint{font-size:.68rem;color:#94a3b8;margin-top:4px;}
         @keyframes spin{to{transform:rotate(360deg);}}
         @media(max-width:640px){
             .subgrid{grid-template-columns:1fr;}
@@ -147,9 +151,10 @@
     <div class="subgrid">
         <div>
             <div id="oficio-status" class="info-box" style="margin-bottom:12px;">Carregando...</div>
-            <div class="field">
+            <div class="field dropzone" id="drop-oficio">
                 <label>Enviar ofício (PDF ou imagem)</label>
-                <input type="file" id="upload-oficio" accept=".pdf,image/*">
+                <input type="file" id="upload-oficio" accept=".pdf,image/*" onchange="processarOficio()">
+                <div class="dropzone-hint">Também aceita arrastar e soltar o arquivo aqui</div>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
                 <button class="btn btn-purple" onclick="processarOficio()">📄 Ler ofício automaticamente</button>
@@ -189,9 +194,10 @@
     <div class="subgrid">
         <div>
             <div id="ctps-status" class="info-box" style="margin-bottom:12px;">Carregando...</div>
-            <div class="field">
+            <div class="field dropzone" id="drop-ctps">
                 <label>Enviar CTPS Digital (PDF)</label>
-                <input type="file" id="upload-ctps" accept=".pdf">
+                <input type="file" id="upload-ctps" accept=".pdf" onchange="lerCTPS()">
+                <div class="dropzone-hint">Também aceita arrastar e soltar o arquivo aqui</div>
             </div>
             <div id="ctps-extracao" style="display:none;margin-top:8px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-size:.8rem;"></div>
             <div class="field" style="margin-top:10px;">
@@ -240,14 +246,16 @@
     </div>
 
     <div class="subgrid">
-        <div class="field">
-            <label>Enviar holerite (PDF ou imagem)</label>
-            <input type="file" id="upload-holerite" accept="image/*,.pdf">
-            <button class="btn btn-warning" style="margin-top:8px;" onclick="processarHoleriteGlobal()">Ler holerite e atualizar parcela</button>
+        <div class="field dropzone" id="drop-holerite">
+            <label>Enviar holerite (PDF ou imagem) — pode selecionar vários de uma vez</label>
+            <input type="file" id="upload-holerite" accept="image/*,.pdf" multiple onchange="processarHoleriteGlobal()">
+            <button class="btn btn-warning" style="margin-top:8px;" onclick="processarHoleriteGlobal()">Ler holerite(s) e sincronizar agora</button>
+            <div class="dropzone-hint">Também aceita arrastar e soltar, ou colar (Ctrl+V) um print do holerite</div>
         </div>
         <div class="hint">
-            <strong>Opção 1 — Salário manual:</strong> informe o líquido acima e clique em aplicar. O sistema recalcula todas as parcelas empregado sem holerite.<br><br>
-            <strong>Opção 2 — Holerite (OCR):</strong> lê automaticamente o líquido e atualiza a parcela do mês correspondente.<br><br>
+            <strong>Sincronização automática:</strong> ao anexar o holerite (upload, arrastar ou colar), o sistema já lê a competência e o salário via OCR e <strong>salva a parcela correspondente automaticamente</strong> — sem precisar confirmar manualmente.<br><br>
+            <strong>Propagação automática:</strong> o salário lido também é aplicado nos meses seguintes que ainda não têm holerite próprio, até você anexar o próximo.<br><br>
+            <strong>Opção manual:</strong> ainda é possível informar o líquido acima e aplicar manualmente, se preferir.<br><br>
             <strong>Cálculo:</strong> Salário líquido × % do ofício<br>
             <em>Ex: R$ 3.916,73 × 20% = R$ 783,35</em>
         </div>
@@ -405,6 +413,46 @@ async function lerTexto(file){
     try{ const {data:{text}}=await Tesseract.recognize(src,'por'); return text; }
     finally{ if(file.type!=='application/pdf') URL.revokeObjectURL(src); }
 }
+
+/* ─── Arrastar e soltar ──────────────────────────────────────────── */
+function habilitarDragDrop(dropElId,inputId){
+    const dropEl=document.getElementById(dropElId);
+    const inputEl=document.getElementById(inputId);
+    if(!dropEl||!inputEl) return;
+    ['dragover','dragenter'].forEach(evt=>dropEl.addEventListener(evt,e=>{
+        e.preventDefault(); e.stopPropagation();
+        dropEl.classList.add('drag-over');
+    }));
+    ['dragleave','dragend'].forEach(evt=>dropEl.addEventListener(evt,()=>{
+        dropEl.classList.remove('drag-over');
+    }));
+    dropEl.addEventListener('drop',e=>{
+        e.preventDefault(); e.stopPropagation();
+        dropEl.classList.remove('drag-over');
+        if(e.dataTransfer?.files?.length){
+            inputEl.files=e.dataTransfer.files;
+            inputEl.dispatchEvent(new Event('change'));
+        }
+    });
+}
+
+/* ─── Colar holerite (Ctrl+V) direto da área de transferência ──────── */
+document.addEventListener('paste',(e)=>{
+    const items=e.clipboardData?.items;
+    if(!items) return;
+    for(const item of items){
+        if(item.type.startsWith('image/')){
+            const file=item.getAsFile();
+            if(!file) continue;
+            const dt=new DataTransfer();
+            dt.items.add(file);
+            const inputEl=document.getElementById('upload-holerite');
+            inputEl.files=dt.files;
+            processarHoleriteGlobal();
+            break;
+        }
+    }
+});
 
 /* ═══════════════════════════════════════════════════════════════
    OFÍCIO DE PENSÃO
@@ -782,21 +830,23 @@ async function carregarParcelas(){
             const status = info.status||'pendente';
             const label  = dateToLabel(e);
             const precisaCorrecao = info.valor!=null && Math.abs(Number(info.valor)-vFinal)>0.5;
+            const isAtual = ano===hoje.getFullYear() && mesIdx===hoje.getMonth();
 
             parcelasLocais.push({id,valor:vFinal,status,ref:label,tipo:'empregado'});
             total++;
             if(status==='pago') pagos++;
             else totalEmpregado+=vFinal;
-            linhasE.push({id,valor:vFinal,status,label,salBase,pct,precisaCorrecao,valorOriginal:info.valor});
+            linhasE.push({id,valor:vFinal,status,label,salBase,pct,precisaCorrecao,valorOriginal:info.valor,isAtual});
             e.setMonth(e.getMonth()+1);
         }
     }
 
-    function renderLinha({id,valor,status,label,salBase,pct,precisaCorrecao,valorOriginal},tipo){
+    function renderLinha({id,valor,status,label,salBase,pct,precisaCorrecao,valorOriginal,isAtual},tipo){
         const isPago=status==='pago';
         const tipoBadge=tipo==='desemprego'
             ?`<span class="badge badge-yellow">Desemprego</span>`
             :`<span class="badge badge-green">Empregado</span>`;
+        const atualBadge=isAtual?` <span class="badge badge-blue">Mês atual</span>`:'';
 
         // Valor com alerta de correção automática
         const valorCell = precisaCorrecao
@@ -813,8 +863,8 @@ async function carregarParcelas(){
                 ${precisaCorrecao?`<button onclick="salvarCorrecao('${id}',${valor},${salBase},${pct})" style="padding:3px 8px;border-radius:5px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-size:.65rem;font-weight:700;cursor:pointer;">Fixar valor</button>`:''}
               </div>`;
 
-        return `<tr class="row-${tipo}" style="${precisaCorrecao?'outline:1px solid #f59e0b;':''}" >
-            <td style="text-transform:capitalize;">${label}</td>
+        return `<tr class="row-${tipo}" ${isAtual?'id="row-atual"':''} style="${precisaCorrecao?'outline:1px solid #f59e0b;':(isAtual?'outline:2px solid #3b82f6;':'')}" >
+            <td style="text-transform:capitalize;">${label}${atualBadge}</td>
             <td>${tipoBadge}</td>
             <td style="color:#64748b;">${moneyBR(salBase)}</td>
             <td><span class="badge badge-purple">${pct}%</span></td>
@@ -1061,8 +1111,8 @@ function extrairValorPensao(txt){
     return null;
 }
 
-// Preview box no card do holerite
-function mostrarPreviewHolerite(dados){
+// Painel de resultado (informativo — a parcela já foi salva automaticamente)
+function mostrarResultadoHolerite(resultados){
     let el=document.getElementById('holerite-preview');
     if(!el){
         el=document.createElement('div');
@@ -1070,118 +1120,149 @@ function mostrarPreviewHolerite(dados){
         el.style.cssText='margin-top:14px;padding:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;font-size:.83rem;';
         document.getElementById('upload-holerite').closest('.subgrid').parentNode.appendChild(el);
     }
-    const pctLabel = dados.isEmp ? `${pctDescontoGlobal}% (ofício)` : `30% (sal. mínimo)`;
-    const baseLabel = dados.isEmp ? `Salário líquido` : `Salário mínimo ${dados.comp.ano}`;
-    el.innerHTML=`
-        <div style="font-weight:800;color:#166534;margin-bottom:10px;">✔ Holerite lido — ${String(dados.comp.mes).padStart(2,'0')}/${dados.comp.ano}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;">
-            <div style="background:#fff;border:1px solid #d1fae5;border-radius:8px;padding:10px;">
-                <div style="font-size:.65rem;font-weight:700;color:#6b7280;text-transform:uppercase;">${baseLabel}</div>
-                <div style="font-size:1.2rem;font-weight:900;color:#065f46;">${moneyBR(dados.salBase)}</div>
-                ${dados.bruto&&dados.bruto!==dados.salBase?`<div style="font-size:.68rem;color:#94a3b8;">Bruto: ${moneyBR(dados.bruto)}</div>`:''}
-            </div>
-            <div style="background:#fff;border:1px solid #d1fae5;border-radius:8px;padding:10px;">
-                <div style="font-size:.65rem;font-weight:700;color:#6b7280;text-transform:uppercase;">Desconto</div>
-                <div style="font-size:1.2rem;font-weight:900;color:#7c3aed;">${pctLabel}</div>
-            </div>
-            <div style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px;">
-                <div style="font-size:.65rem;font-weight:700;color:#166534;text-transform:uppercase;">Pensão calculada</div>
-                <div style="font-size:1.2rem;font-weight:900;color:#166534;">${moneyBR(dados.valorParcela)}</div>
-            </div>
-        </div>
-        <div style="font-size:.72rem;color:#475569;margin-bottom:10px;">
-            <strong>Origem:</strong> ${dados.origem} &nbsp;|&nbsp;
-            <strong>Período:</strong> ${dados.isEmp?'Empregado':'Desemprego'}
-        </div>
-        <div style="display:flex;gap:8px;">
-            <button onclick="confirmarHolerite()" class="btn btn-success" style="flex:1;margin-top:0;padding:9px;">✔ Confirmar e salvar parcela</button>
-            <button onclick="cancelarHolerite()" style="padding:9px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font-weight:700;font-size:.82rem;color:#6b7280;">Cancelar</button>
+    const okCount=resultados.filter(r=>r.ok).length;
+    const linhas=resultados.map(r=>{
+        if(!r.ok) return `<div style="color:#b91c1c;padding:5px 0;border-bottom:1px solid #fee2e2;">✖ ${r.nomeArquivo} — ${r.motivo}</div>`;
+        const mesLbl=`${String(r.comp.mes).padStart(2,'0')}/${r.comp.ano}`;
+        const propTxt=r.propagadas?` · aplicado automaticamente em mais ${r.propagadas} mês(es) seguinte(s)`:'';
+        return `<div style="color:#166534;padding:5px 0;border-bottom:1px solid #d1fae5;">
+            ✔ <strong>${mesLbl}</strong> — ${moneyBR(r.valorParcela)} (${r.isEmp?pctDescontoGlobal:30}% sobre ${moneyBR(r.salBase)})${propTxt}
         </div>`;
+    }).join('');
+    el.innerHTML=`
+        <div style="font-weight:800;color:#166534;margin-bottom:8px;">
+            ✔ ${okCount}/${resultados.length} parcela(s) sincronizada(s) automaticamente
+        </div>
+        ${linhas}`;
 }
 
-function cancelarHolerite(){
-    const el=document.getElementById('holerite-preview');
-    if(el) el.remove();
-    document.getElementById('upload-holerite').value='';
-    window._holeriteCache=null;
+// Salva no banco a parcela lida de um holerite (sem exigir confirmação manual)
+async function salvarParcelaHolerite({comp,valorParcela,salBase,isEmp,file,origem}){
+    const id=buildId(comp.mes,comp.ano);
+    const exist=await db.get(`pensao/${id}`).catch(()=>({}))||{};
+    const urlH=await uploadFile(`holerites/${id}_${Date.now()}_${file.name}`,file);
+    await db.patch(`pensao/${id}`,{
+        status:exist.status||'pendente',
+        valor:valorParcela,
+        salarioBase:salBase,
+        pct:isEmp?pctDescontoGlobal:30,
+        tipo:isEmp?'empregado':'desemprego',
+        competenciaValidada:`${String(comp.mes).padStart(2,'0')}/${comp.ano}`,
+        holerite:urlH,
+        origemCalculo:`holerite:${origem}`,
+        atualizadoEm:new Date().toISOString()
+    });
 }
 
-async function confirmarHolerite(){
-    if(!window._holeriteCache){ alert('Nenhum holerite em espera.'); return; }
-    const {comp,valorParcela,salBase,isEmp,file,origem}=window._holeriteCache;
-    overlay(true,'Salvando parcela...');
-    try{
-        const id=buildId(comp.mes,comp.ano);
-        const exist=await db.get(`pensao/${id}`).catch(()=>({}))||{};
-        const urlH=await uploadFile(`holerites/${id}_${Date.now()}_${file.name}`,file);
-        await db.patch(`pensao/${id}`,{
-            status:exist.status||'pendente',
-            valor:valorParcela,
-            salarioBase:salBase,
-            pct:isEmp?pctDescontoGlobal:30,
-            tipo:isEmp?'empregado':'desemprego',
-            competenciaValidada:`${String(comp.mes).padStart(2,'0')}/${comp.ano}`,
-            holerite:urlH,
-            origemCalculo:origem,
-            atualizadoEm:new Date().toISOString()
-        });
-        cancelarHolerite();
-        await carregarParcelas();
-        alert(`✔ Parcela ${String(comp.mes).padStart(2,'0')}/${comp.ano} salva — ${moneyBR(valorParcela)}`);
-    }catch(e){ alert('Erro: '+e.message); }
-    finally{ overlay(false); }
+// Após ler um holerite, propaga o salário para os meses seguintes que ainda
+// não têm holerite próprio confirmado — até o próximo holerite ser anexado.
+async function propagarSalarioFuturo(liquido, competenciaBase){
+    const proxMes=new Date(competenciaBase.ano,competenciaBase.mes,1); // mês seguinte ao do holerite
+    const inicio=`${proxMes.getFullYear()}-${String(proxMes.getMonth()+1).padStart(2,'0')}`;
+    const pct=pctDescontoGlobal;
+    const pensao=+(liquido*(pct/100)).toFixed(2);
+
+    await db.patch('salario',{valor:liquido,inicio,pct,atualizadoEm:new Date().toISOString(),origem:'holerite_auto'});
+    salarioLiquidoGlobal={valor:liquido,inicio};
+
+    const nuvem=await db.get('pensao').catch(()=>({}))||{};
+    const admissao=admissaoPrimeiroDia();
+    if(!admissao) return 0;
+
+    const inicioEfetivo = proxMes > admissao ? proxMes : admissao;
+    let e=new Date(inicioEfetivo.getFullYear(),inicioEfetivo.getMonth(),1);
+    const updates={};
+    while(e<=hoje){
+        const ano=e.getFullYear(), mesIdx=e.getMonth();
+        const id=buildId(mesIdx+1,ano);
+        const info=nuvem[id]||{};
+        const salBaseInfo=Number(info.salarioBase||0);
+        const minAceitavel=salMin(ano)*0.5;
+        const holValido=info.origemCalculo && info.origemCalculo.startsWith('holerite') && salBaseInfo>=minAceitavel;
+        if(!holValido){
+            updates[`pensao/${id}`]={
+                ...(nuvem[id]||{}),
+                salarioBase:liquido,
+                valor:pensao,
+                pct,
+                tipo:'empregado',
+                origemCalculo:`salario_liquido_auto_${liquido}`,
+                atualizadoEm:new Date().toISOString()
+            };
+        }
+        e.setMonth(e.getMonth()+1);
+    }
+    const qtd=Object.keys(updates).length;
+    if(qtd) await db.patchRoot(updates);
+    return qtd;
 }
 
 async function processarHoleriteGlobal(){
     const input=document.getElementById('upload-holerite');
-    const file=input.files?.[0];
-    if(!file){ alert('Selecione um holerite.'); return; }
-    overlay(true,'Lendo holerite via OCR...');
+    const arquivos=Array.from(input.files||[]);
+    if(!arquivos.length){ alert('Selecione um ou mais holerites.'); return; }
+
+    const resultados=[];
     try{
-        const texto=await lerTexto(file);
-        if(detectarTipo(texto)!=='holerite'){ alert('Não parece ser um holerite.'); overlay(false); return; }
-        const comp=extrairCompetencia(texto);
-        if(!comp){ alert('Competência não identificada no holerite.'); overlay(false); return; }
+        for(const file of arquivos){
+            overlay(true,`Lendo ${file.name}...`);
+            try{
+                const texto=await lerTexto(file);
+                if(detectarTipo(texto)!=='holerite'){ resultados.push({nomeArquivo:file.name,ok:false,motivo:'Não parece ser um holerite.'}); continue; }
+                const comp=extrairCompetencia(texto);
+                if(!comp){ resultados.push({nomeArquivo:file.name,ok:false,motivo:'Competência não identificada.'}); continue; }
 
-        const admissao=admissaoPrimeiroDia();
-        const compDate=new Date(comp.ano,comp.mes-1,1);
-        const isEmp=admissao&&compDate>=admissao;
+                const admissao=admissaoPrimeiroDia();
+                const compDate=new Date(comp.ano,comp.mes-1,1);
+                const isEmp=admissao&&compDate>=admissao;
 
-        let valorParcela, salBase, bruto, origem;
-        if(isEmp){
-            const vPensao=extrairValorPensao(texto);
-            const {liquido, bruto:b}=extrairSalarios(texto);
-            bruto=b;
-            if(vPensao!=null){
-                // Holerite já tem pensão judicial discriminada — usa direto
-                valorParcela=+vPensao.toFixed(2);
-                salBase=liquido||+(vPensao/(pctDescontoGlobal/100)).toFixed(2);
-                origem=`Pensão Judicial discriminada no holerite`;
-            } else if(liquido){
-                // Calcula % sobre o líquido
-                valorParcela=+(liquido*(pctDescontoGlobal/100)).toFixed(2);
-                salBase=liquido;
-                origem=`${moneyBR(liquido)} líquido × ${pctDescontoGlobal}%`;
-            } else if(b){
-                // Fallback: usa bruto se não achou líquido
-                valorParcela=+(b*(pctDescontoGlobal/100)).toFixed(2);
-                salBase=b;
-                origem=`${moneyBR(b)} bruto × ${pctDescontoGlobal}% (líquido não encontrado)`;
-            } else {
-                alert('Não consegui extrair o salário líquido do holerite.\nVerifique se o arquivo está legível.'); overlay(false); return;
+                let valorParcela, salBase, origem;
+                if(isEmp){
+                    const vPensao=extrairValorPensao(texto);
+                    const {liquido, bruto:b}=extrairSalarios(texto);
+                    if(vPensao!=null){
+                        // Holerite já tem pensão judicial discriminada — usa direto
+                        valorParcela=+vPensao.toFixed(2);
+                        salBase=liquido||+(vPensao/(pctDescontoGlobal/100)).toFixed(2);
+                        origem=`Pensão Judicial discriminada no holerite`;
+                    } else if(liquido){
+                        // Calcula % sobre o líquido
+                        valorParcela=+(liquido*(pctDescontoGlobal/100)).toFixed(2);
+                        salBase=liquido;
+                        origem=`${moneyBR(liquido)} líquido × ${pctDescontoGlobal}%`;
+                    } else if(b){
+                        // Fallback: usa bruto se não achou líquido
+                        valorParcela=+(b*(pctDescontoGlobal/100)).toFixed(2);
+                        salBase=b;
+                        origem=`${moneyBR(b)} bruto × ${pctDescontoGlobal}% (líquido não encontrado)`;
+                    } else {
+                        resultados.push({nomeArquivo:file.name,ok:false,motivo:'Não foi possível extrair o salário líquido.'});
+                        continue;
+                    }
+                } else {
+                    valorParcela=valorDesemprego(comp.ano);
+                    salBase=salMin(comp.ano);
+                    origem=`30% × salário mínimo ${comp.ano}`;
+                }
+
+                await salvarParcelaHolerite({comp,valorParcela,salBase,isEmp,file,origem});
+
+                let propagadas=0;
+                if(isEmp && salBase) propagadas=await propagarSalarioFuturo(salBase,comp);
+
+                resultados.push({nomeArquivo:file.name,ok:true,comp,valorParcela,salBase,isEmp,propagadas});
+            }catch(e){
+                resultados.push({nomeArquivo:file.name,ok:false,motivo:e.message});
             }
-        } else {
-            valorParcela=valorDesemprego(comp.ano);
-            salBase=salMin(comp.ano);
-            bruto=salBase;
-            origem=`30% × salário mínimo ${comp.ano}`;
         }
+    } finally {
+        overlay(false);
+    }
 
-        // Guarda cache para confirmar
-        window._holeriteCache={comp,valorParcela,salBase,bruto,isEmp,file,origem};
-        mostrarPreviewHolerite({comp,valorParcela,salBase,bruto,isEmp,origem});
-    }catch(e){ alert('Erro: '+e.message); }
-    finally{ overlay(false); }
+    mostrarResultadoHolerite(resultados);
+    input.value='';
+    await carregarSalarioLiquido();
+    await carregarParcelas();
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1289,10 +1370,14 @@ async function revogar(id){
 
 /* ─── Init ────────────────────────────────────────────────────── */
 (async()=>{
+    habilitarDragDrop('drop-oficio','upload-oficio');
+    habilitarDragDrop('drop-ctps','upload-ctps');
+    habilitarDragDrop('drop-holerite','upload-holerite');
     await carregarStatusOficio();
     await carregarStatusCTPS();
     await carregarSalarioLiquido();
     await carregarParcelas();
+    document.getElementById('row-atual')?.scrollIntoView({block:'center',behavior:'smooth'});
 })();
 </script>
 </body>
