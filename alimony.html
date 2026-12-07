@@ -1221,9 +1221,15 @@ async function processarHoleriteGlobal(){
                     const vPensao=extrairValorPensao(texto);
                     const {liquido, bruto:b}=extrairSalarios(texto);
                     if(vPensao!=null){
-                        // Holerite já tem pensão judicial discriminada — usa direto
+                        // Holerite já tem a pensão discriminada (valor confiável, calculado
+                        // pelo próprio empregador) — a base salarial é derivada DELA, nunca
+                        // do campo "Valor Líquido" do holerite: nesse layout de recibo o
+                        // "Valor Líquido" é o saldo APÓS a própria pensão ser descontada, o
+                        // que subestimaria a base e recalcularia a pensão para um valor menor
+                        // (ex.: via o líquido final o sistema chegava a R$ 625,28 em vez dos
+                        // R$ 790,35 corretos já impressos no holerite).
                         valorParcela=+vPensao.toFixed(2);
-                        salBase=liquido||+(vPensao/(pctDescontoGlobal/100)).toFixed(2);
+                        salBase=+(vPensao/(pctDescontoGlobal/100)).toFixed(2);
                         origem=`Pensão Judicial discriminada no holerite`;
                     } else if(liquido){
                         // Calcula % sobre o líquido
