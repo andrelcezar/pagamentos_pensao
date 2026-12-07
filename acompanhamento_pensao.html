@@ -167,6 +167,7 @@
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <div class="live-badge"><div class="live-dot"></div>Atualização automática</div>
             <button onclick="forcarAtualizacao()" class="btn-refresh">Atualizar</button>
+            <button onclick="diagnosticar()" class="btn-refresh" title="Testa a conexão com o banco de dados e mostra o resultado">Testar conexão</button>
         </div>
     </div>
 
@@ -309,10 +310,44 @@ let streamController = null;
 let chartStatus = null, chartTipo = null, chartMensal = null;
 
 /* ─── Utilitários ────────────────────────────────────────────── */
+// fetch com timeout: sem isso, uma conexão que trava (firewall, rede
+// instável, Firebase fora do ar) nunca resolve nem rejeita, e a página
+// fica presa em "Carregando..." para sempre, sem erro nenhum visível.
+async function fetchComTimeout(url, opts={}, timeoutMs=12000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=>ctrl.abort(), timeoutMs);
+    try {
+        return await fetch(url, {...opts, signal: ctrl.signal});
+    } catch(e) {
+        if (e.name === 'AbortError') throw new Error(`Tempo esgotado (${(timeoutMs/1000).toFixed(0)}s) ao conectar`);
+        throw e;
+    } finally {
+        clearTimeout(timer);
+    }
+}
 async function dbGet(path) {
-    const r = await fetch(`${DB_URL}/${path}.json`);
+    const r = await fetchComTimeout(`${DB_URL}/${path}.json`);
     if (!r.ok) throw new Error(`DB ${r.status}`);
     return r.json();
+}
+async function testarConexao() {
+    const inicio = performance.now();
+    try {
+        const r = await fetchComTimeout(`${DB_URL}/.json?shallow=true`, {}, 8000);
+        const ms = Math.round(performance.now()-inicio);
+        if (!r.ok) return { ok:false, msg:`Servidor respondeu com erro HTTP ${r.status} (${ms}ms).` };
+        return { ok:true, msg:`Conectado — resposta em ${ms}ms.` };
+    } catch(e) {
+        const ms = Math.round(performance.now()-inicio);
+        return { ok:false, msg:`Falha: ${e.message} (após ${ms}ms).` };
+    }
+}
+async function diagnosticar() {
+    const el = document.getElementById('last-update');
+    el.innerText = 'Testando conexão...';
+    const r = await testarConexao();
+    el.innerText = r.msg;
+    toast(r.ok ? 'Conexão OK' : 'Falha de conexão — veja a mensagem acima do botão Atualizar');
 }
 function moneyBR(v) {
     return `R$ ${Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
@@ -360,11 +395,15 @@ const ICONS = {
    BUSCAR DADOS
 ═══════════════════════════════════════════════════════════════ */
 async function buscarTudo() {
-    const [pensao, oficio, ctps] = await Promise.all([
-        dbGet('pensao').catch(()=>({})),
-        dbGet('oficio').catch(()=>({})),
-        dbGet('ctps').catch(()=>({}))
+    const resultados = await Promise.allSettled([
+        dbGet('pensao'), dbGet('oficio'), dbGet('ctps')
     ]);
+    const [pensao, oficio, ctps] = resultados.map(r => r.status==='fulfilled' ? r.value : null);
+    // Se TODAS as chamadas falharam, é conectividade (não "ainda sem dados") —
+    // melhor mostrar um erro claro do que renderizar tudo zerado silenciosamente.
+    if (resultados.every(r => r.status==='rejected')) {
+        throw new Error(resultados[0].reason?.message || 'Falha ao conectar com o banco de dados.');
+    }
     return { pensao:pensao||{}, oficio:oficio||{}, ctps:ctps||{} };
 }
 
@@ -575,6 +614,18 @@ function criarOuAtualizarDonut(instancia, canvasId, labels, data, cores) {
 }
 
 function renderGraficos(lista) {
+    // Se a CDN do Chart.js não carregou (rede instável, bloqueio), não deixa
+    // o erro travar o resto da página — mostra um aviso nos cartões e sai.
+    if (typeof Chart === 'undefined') {
+        ['chart-status','chart-tipo','chart-mensal'].forEach(id=>{
+            const c = document.getElementById(id);
+            if (c && !c.dataset.avisoMostrado) {
+                c.insertAdjacentHTML('afterend', '<div style="font-size:.72rem;color:var(--muted);text-align:center;padding:8px;">Gráfico indisponível (biblioteca não carregou — verifique a conexão)</div>');
+                c.dataset.avisoMostrado = '1';
+            }
+        });
+        return;
+    }
     const totalPago = lista.filter(p=>p.status==='pago').reduce((a,x)=>a+x.valor,0);
     const totalPend = lista.filter(p=>p.status==='pendente').reduce((a,x)=>a+x.valor,0);
     const totalGeral = totalPago + totalPend;
@@ -755,7 +806,9 @@ async function forcarAtualizacao() {
 }
 
 /* ─── Init ────────────────────────────────────────────────────── */
-(async () => {
+async function inicializarPagina() {
+    document.getElementById('corpo-tabela').innerHTML =
+        `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">Carregando parcelas...</td></tr>`;
     try {
         const raw = await buscarTudo();
         renderTudo(raw);
@@ -764,11 +817,13 @@ async function forcarAtualizacao() {
         document.getElementById('corpo-tabela').innerHTML =
             `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--danger);">
                 Erro ao conectar ao banco de dados.<br>
-                <small style="color:var(--muted);">${e.message}</small>
+                <small style="color:var(--muted);">${e.message}</small><br>
+                <button onclick="inicializarPagina()" class="btn-refresh" style="margin-top:12px;color:var(--danger);border-color:var(--danger);background:transparent;">Tentar novamente</button>
             </td></tr>`;
         document.getElementById('last-update').innerText = 'Erro de conexão';
     }
-})();
+}
+inicializarPagina();
 
 // Pausa polling quando aba está inativa, retoma ao voltar
 document.addEventListener('visibilitychange', () => {
