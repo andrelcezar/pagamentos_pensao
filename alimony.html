@@ -254,6 +254,7 @@
         </div>
         <div class="hint">
             <strong>Sincronização automática:</strong> ao anexar o holerite (upload, arrastar ou colar), o sistema já lê a competência e o salário via OCR e <strong>salva a parcela correspondente automaticamente</strong> — sem precisar confirmar manualmente.<br><br>
+            <strong>Validação automática:</strong> se o próprio holerite já mostra o valor da pensão retida (ex.: rubrica "Pensão Salarial"), a parcela é <strong>marcada como PAGA</strong> na hora — esse desconto em folha já é considerado prova suficiente, sem precisar de um comprovante bancário separado do repasse à beneficiária.<br><br>
             <strong>Propagação automática:</strong> o salário lido também é aplicado nos meses seguintes que ainda não têm holerite próprio, até você anexar o próximo.<br><br>
             <strong>Opção manual:</strong> ainda é possível informar o líquido acima e aplicar manualmente, se preferir.<br><br>
             <strong>Cálculo:</strong> Salário líquido × % do ofício<br>
@@ -1125,8 +1126,9 @@ function mostrarResultadoHolerite(resultados){
         if(!r.ok) return `<div style="color:#b91c1c;padding:5px 0;border-bottom:1px solid #fee2e2;">✖ ${r.nomeArquivo} — ${r.motivo}</div>`;
         const mesLbl=`${String(r.comp.mes).padStart(2,'0')}/${r.comp.ano}`;
         const propTxt=r.propagadas?` · aplicado automaticamente em mais ${r.propagadas} mês(es) seguinte(s)`:'';
+        const statusTxt=r.pago?' · <strong>marcada como PAGA</strong> (pensão discriminada no holerite)':' · status mantido PENDENTE (sem comprovante de repasse)';
         return `<div style="color:#166534;padding:5px 0;border-bottom:1px solid #d1fae5;">
-            ✔ <strong>${mesLbl}</strong> — ${moneyBR(r.valorParcela)} (${r.isEmp?pctDescontoGlobal:30}% sobre ${moneyBR(r.salBase)})${propTxt}
+            ✔ <strong>${mesLbl}</strong> — ${moneyBR(r.valorParcela)} (${r.isEmp?pctDescontoGlobal:30}% sobre ${moneyBR(r.salBase)})${propTxt}${statusTxt}
         </div>`;
     }).join('');
     el.innerHTML=`
@@ -1137,21 +1139,32 @@ function mostrarResultadoHolerite(resultados){
 }
 
 // Salva no banco a parcela lida de um holerite (sem exigir confirmação manual)
-async function salvarParcelaHolerite({comp,valorParcela,salBase,isEmp,file,origem}){
+async function salvarParcelaHolerite({comp,valorParcela,salBase,isEmp,file,origem,pensaoDiscriminada}){
     const id=buildId(comp.mes,comp.ano);
     const exist=await db.get(`pensao/${id}`).catch(()=>({}))||{};
     const urlH=await uploadFile(`holerites/${id}_${Date.now()}_${file.name}`,file);
+    // Quando o próprio holerite já discrimina o valor exato da pensão retida em
+    // folha (ex.: rubrica "Pensão Salarial"/"Pensão Judicial"), isso já é prova
+    // suficiente de retenção — a mesma evidência que a validação por linha
+    // (validarHolerite) já aceita para marcar como paga — então a sincronização
+    // automática também marca a parcela como paga, sem exigir comprovante
+    // bancário à parte.
+    const marcarPago = pensaoDiscriminada===true;
     await db.patch(`pensao/${id}`,{
-        status:exist.status||'pendente',
+        status: marcarPago ? 'pago' : (exist.status||'pendente'),
         valor:valorParcela,
         salarioBase:salBase,
         pct:isEmp?pctDescontoGlobal:30,
         tipo:isEmp?'empregado':'desemprego',
         competenciaValidada:`${String(comp.mes).padStart(2,'0')}/${comp.ano}`,
         holerite:urlH,
+        comprovante: marcarPago ? urlH : (exist.comprovante||null),
+        tipoComprovante: marcarPago ? 'holerite' : (exist.tipoComprovante||null),
+        dataPagamento: marcarPago ? new Date().toISOString() : (exist.dataPagamento||null),
         origemCalculo:`holerite:${origem}`,
         atualizadoEm:new Date().toISOString()
     });
+    return marcarPago;
 }
 
 // Após ler um holerite, propaga o salário para os meses seguintes que ainda
@@ -1216,11 +1229,12 @@ async function processarHoleriteGlobal(){
                 const compDate=new Date(comp.ano,comp.mes-1,1);
                 const isEmp=admissao&&compDate>=admissao;
 
-                let valorParcela, salBase, origem;
+                let valorParcela, salBase, origem, pensaoDiscriminada=false;
                 if(isEmp){
                     const vPensao=extrairValorPensao(texto);
                     const {liquido, bruto:b}=extrairSalarios(texto);
                     if(vPensao!=null){
+                        pensaoDiscriminada=true;
                         // Holerite já tem a pensão discriminada (valor confiável, calculado
                         // pelo próprio empregador) — a base salarial é derivada DELA, nunca
                         // do campo "Valor Líquido" do holerite: nesse layout de recibo o
@@ -1251,12 +1265,12 @@ async function processarHoleriteGlobal(){
                     origem=`30% × salário mínimo ${comp.ano}`;
                 }
 
-                await salvarParcelaHolerite({comp,valorParcela,salBase,isEmp,file,origem});
+                const pago=await salvarParcelaHolerite({comp,valorParcela,salBase,isEmp,file,origem,pensaoDiscriminada});
 
                 let propagadas=0;
                 if(isEmp && salBase) propagadas=await propagarSalarioFuturo(salBase,comp);
 
-                resultados.push({nomeArquivo:file.name,ok:true,comp,valorParcela,salBase,isEmp,propagadas});
+                resultados.push({nomeArquivo:file.name,ok:true,comp,valorParcela,salBase,isEmp,propagadas,pago});
             }catch(e){
                 resultados.push({nomeArquivo:file.name,ok:false,motivo:e.message});
             }
