@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acompanhamento de Pensão</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"
+        onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';document.head.appendChild(s);"></script>
     <style>
         :root {
             --bg:#eef2f7; --surface:#ffffff; --surface2:#f8fafc;
@@ -92,15 +93,12 @@
         .table-scroll{overflow:auto;max-height:72vh;}
         table{width:100%;border-collapse:collapse;min-width:680px;}
         thead th{position:sticky;top:0;z-index:1;background:var(--surface2);padding:10px 16px;text-align:left;font-size:.63rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap;box-shadow:0 1px 0 var(--border);}
-        tbody tr.data-row{border-bottom:1px solid var(--border);transition:background .1s;cursor:pointer;}
+        tbody tr.data-row{border-bottom:1px solid var(--border);transition:background .1s;}
         tbody tr.data-row:hover{background:var(--surface2);}
         tbody tr.row-desemp td{border-left:3px solid var(--warning);}
         tbody tr.row-emp td{border-left:3px solid var(--blue);}
         td{padding:10px 16px;font-size:.84rem;vertical-align:middle;}
         .sep-row td{background:linear-gradient(135deg,var(--blue),var(--purple))!important;padding:7px 16px;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#fff;border-left:none!important;}
-        .detail-row td{background:var(--surface2);border-left:none!important;padding:12px 18px;font-size:.8rem;color:var(--text);line-height:1.6;}
-        .btn-detalhe{background:var(--surface2);border:1px solid var(--border);color:var(--blue);padding:5px 12px;border-radius:999px;font-size:.68rem;font-weight:700;cursor:pointer;white-space:nowrap;}
-        .btn-detalhe:hover{border-color:var(--blue);}
 
         /* ── Badges ──────────────────────────────── */
         .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:700;white-space:nowrap;}
@@ -263,7 +261,6 @@
         <button class="filter-btn" data-filter="desemprego" onclick="setFiltro('desemprego')">Desemprego</button>
         <button class="filter-btn" data-filter="empregado" onclick="setFiltro('empregado')">Empregado</button>
     </div>
-    <div class="section-hint" style="margin:-10px 0 14px 4px;">Clique em uma parcela para ver a explicação do cálculo.</div>
 
     <!-- TABELA -->
     <div class="table-wrap">
@@ -279,11 +276,10 @@
                         <th>Status</th>
                         <th>Comprovante</th>
                         <th>Data pagamento</th>
-                        <th>Detalhes</th>
                     </tr>
                 </thead>
                 <tbody id="corpo-tabela">
-                    <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">Carregando parcelas...</td></tr>
+                    <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Carregando parcelas...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -371,15 +367,6 @@ function setFiltro(f) {
         b.classList.toggle('active', b.dataset.filter===f);
     });
     renderTabela();
-}
-
-function toggleDetalhe(id) {
-    const el = document.getElementById('detalhe-'+id);
-    if (!el) return;
-    const abrindo = el.style.display === 'none';
-    el.style.display = abrindo ? 'table-row' : 'none';
-    const btn = document.getElementById('toggle-'+id);
-    if (btn) btn.textContent = abrindo ? 'Ocultar' : 'Ver detalhes';
 }
 
 /* ─── Ícones (SVG inline, sem dependência externa) ─────────────── */
@@ -471,20 +458,6 @@ function montarParcelas(pensaoNuvem, oficio, ctps) {
     }
 
     return { lista, pct, admissao };
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   EXPLICAÇÃO EM LINGUAGEM SIMPLES
-═══════════════════════════════════════════════════════════════ */
-function explicarParcela(p) {
-    const base = p.tipo === 'desemprego'
-        ? `período <strong>sem vínculo empregatício</strong> registrado na CTPS. O valor é 30% do salário mínimo vigente em ${p.ano} (${moneyBR(p.salBase)}).`
-        : `período <strong>empregado</strong>. O valor é ${p.pct}% do salário líquido informado para o mês (${moneyBR(p.salBase)}), percentual determinado pelo ofício do processo 1014868-19.2021.8.26.0005.`;
-    const calc = `${moneyBR(p.salBase)} × ${p.pct}% = <strong>${moneyBR(p.valor)}</strong>`;
-    const statusTxt = p.status === 'pago'
-        ? `Situação: <strong style="color:var(--success);">paga</strong>${p.dataPagamento ? ' em ' + new Date(p.dataPagamento).toLocaleDateString('pt-BR') : ''}.`
-        : `Situação: <strong style="color:var(--danger);">pendente</strong> de pagamento.`;
-    return `Esta parcela refere-se a um ${base}<br>Cálculo: ${calc}<br>${statusTxt}`;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -613,10 +586,18 @@ function criarOuAtualizarDonut(instancia, canvasId, labels, data, cores) {
     });
 }
 
+let graficosTentativas = 0;
 function renderGraficos(lista) {
-    // Se a CDN do Chart.js não carregou (rede instável, bloqueio), não deixa
-    // o erro travar o resto da página — mostra um aviso nos cartões e sai.
+    // A CDN principal do Chart.js pode falhar ou demorar (rede instável,
+    // bloqueio); um <script onerror> já tenta uma CDN alternativa, mas isso
+    // carrega em segundo plano. Em vez de desistir na primeira checagem,
+    // tenta de novo por alguns segundos antes de mostrar "indisponível".
     if (typeof Chart === 'undefined') {
+        if (graficosTentativas < 10) {
+            graficosTentativas++;
+            setTimeout(()=>renderGraficos(lista), 500);
+            return;
+        }
         ['chart-status','chart-tipo','chart-mensal'].forEach(id=>{
             const c = document.getElementById(id);
             if (c && !c.dataset.avisoMostrado) {
@@ -626,6 +607,7 @@ function renderGraficos(lista) {
         });
         return;
     }
+    graficosTentativas = 0;
     const totalPago = lista.filter(p=>p.status==='pago').reduce((a,x)=>a+x.valor,0);
     const totalPend = lista.filter(p=>p.status==='pendente').reduce((a,x)=>a+x.valor,0);
     const totalGeral = totalPago + totalPend;
@@ -709,7 +691,7 @@ function renderTabela() {
     if (filtroAtivo === 'empregado')  filtradas = lista.filter(p=>p.tipo==='empregado');
 
     if (!filtradas.length) {
-        corpo.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">Nenhuma parcela encontrada.</td></tr>`;
+        corpo.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Nenhuma parcela encontrada.</td></tr>`;
         return;
     }
 
@@ -723,7 +705,7 @@ function renderTabela() {
             const sepLabel = p.tipo === 'desemprego'
                 ? 'Período Desemprego — 30% salário mínimo'
                 : `Período Empregado — ${dadosGlobais.oficio?.pct||30}% salário real`;
-            html += `<tr class="sep-row"><td colspan="9">${sepLabel}</td></tr>`;
+            html += `<tr class="sep-row"><td colspan="8">${sepLabel}</td></tr>`;
         }
 
         const isPago = p.status === 'pago';
@@ -740,7 +722,7 @@ function renderTabela() {
             ? new Date(p.dataPagamento).toLocaleDateString('pt-BR')
             : '–';
 
-        html += `<tr class="data-row row-${p.tipo}" onclick="toggleDetalhe('${p.id}')">
+        html += `<tr class="data-row row-${p.tipo}">
             <td style="text-transform:capitalize;font-weight:600;">${p.label}</td>
             <td>${tipoBadge}</td>
             <td style="color:var(--muted);">${moneyBR(p.salBase)}</td>
@@ -749,10 +731,6 @@ function renderTabela() {
             <td>${statusBadge}</td>
             <td>${compLink}</td>
             <td style="color:var(--muted);font-size:.78rem;">${dataPag}</td>
-            <td><button class="btn-detalhe" id="toggle-${p.id}" onclick="event.stopPropagation();toggleDetalhe('${p.id}')">Ver detalhes</button></td>
-        </tr>
-        <tr class="detail-row" id="detalhe-${p.id}" style="display:none;">
-            <td colspan="9">${explicarParcela(p)}</td>
         </tr>`;
     }
 
@@ -808,14 +786,14 @@ async function forcarAtualizacao() {
 /* ─── Init ────────────────────────────────────────────────────── */
 async function inicializarPagina() {
     document.getElementById('corpo-tabela').innerHTML =
-        `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">Carregando parcelas...</td></tr>`;
+        `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Carregando parcelas...</td></tr>`;
     try {
         const raw = await buscarTudo();
         renderTudo(raw);
         iniciarSSE();
     } catch(e) {
         document.getElementById('corpo-tabela').innerHTML =
-            `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--danger);">
+            `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--danger);">
                 Erro ao conectar ao banco de dados.<br>
                 <small style="color:var(--muted);">${e.message}</small><br>
                 <button onclick="inicializarPagina()" class="btn-refresh" style="margin-top:12px;color:var(--danger);border-color:var(--danger);background:transparent;">Tentar novamente</button>
